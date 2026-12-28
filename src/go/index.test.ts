@@ -5,7 +5,6 @@ import { dirname, join, posix } from "node:path";
 
 import { DependencyType, type FileMap, type ProjectConfiguration } from "@nx/devkit";
 import { test } from "vitest";
-import { z } from "zod";
 
 import { createDependencies, createNodes } from "./index.ts";
 
@@ -117,30 +116,11 @@ test("the module path names the project, without a major version", async () => {
   assert.equal((await inferProject(undefined, "example.test/mail/v2"))?.name, "mail");
 });
 
-test("golangci-lint formats a module, and a named step of hk replaces it", async () => {
-  const { fmt, lint } = await inferTargets();
-  assert.deepEqual(fmt?.options, {
-    cwd: "services/api",
-    command: ["golangci-lint", "fmt", "./..."],
+test("the options add inputs to the targets of a module", async () => {
+  const { lint, test: tests } = await inferTargets({
+    lintInputs: ["{workspaceRoot}/.golangci.yml"],
+    testInputs: ["{workspaceRoot}/testdata/**/*"],
   });
-  assert.deepEqual(z.object({ commands: z.array(z.unknown()) }).parse(lint?.options).commands[0], {
-    command: ["golangci-lint", "fmt", "--diff", "./..."],
-    forwardAllArgs: false,
-  });
-  const targets = await inferTargets({ hkFormatStep: "gofmt" });
-  assert.deepEqual(targets.fmt?.options, {
-    cwd: "services/api",
-    command: ["hk", "fix", "--step", "gofmt", "--glob", "services/api/**/*.go"],
-  });
-});
-
-test("`test` writes an LCOV report only with the option", async () => {
-  const { test: plain } = await inferTargets();
-  assert.deepEqual(plain?.options, {
-    cwd: "services/api",
-    command: ["go", "test", "-count=1", "./..."],
-  });
-  assert.deepEqual(plain.outputs, []);
-  const { test: covered } = await inferTargets({ lcov: true });
-  assert.deepEqual(covered?.outputs, ["{workspaceRoot}/coverage/services/api/test/all/lcov.info"]);
+  assert.equal(lint?.inputs?.at(-1), "{workspaceRoot}/.golangci.yml");
+  assert.equal(tests?.inputs?.at(-1), "{workspaceRoot}/testdata/**/*");
 });

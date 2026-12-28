@@ -6,7 +6,7 @@ repositories is an option in `nx.json`.
 
 | Plugin | File that it reads | Targets |
 | --- | --- | --- |
-| [`rust`](#rust) | `Cargo.toml` | `build`, `check`, `lint`, `test`, `test-docs`, `fuzz`, `lint-cargo-deny` |
+| [`rust`](#rust) | `Cargo.toml` | `build`, `check`, `lint`, `test`, `test-docs`, `fuzz` |
 | [`go`](#go) | `go.mod`, `go.work` | `fmt`, `lint`, `test` |
 | [`buf`](#buf) | `buf.gen.yaml` | `generate-proto`, `generate` |
 | [`buildx`](#buildx) | `Dockerfile` | `image` |
@@ -30,11 +30,28 @@ that you need to `nx.json`:
     "@mathematic-inc/nx-plugins/rust",
     {
       "plugin": "@mathematic-inc/nx-plugins/go",
-      "options": { "lcov": true }
+      "options": { "lintInputs": ["{workspaceRoot}/.golangci.yml"] }
     }
   ]
 }
 ```
+
+A plugin knows only the tool that it is for. When a target needs the target of
+another plugin, declare it in the `project.json` of the project. For example, a
+crate that compiles code from Buf declares it like this:
+
+```json
+{
+  "targets": {
+    "build": { "dependsOn": ["generate-proto", "^generate-proto"] }
+  }
+}
+```
+
+A `^` dependency stops at the first project that has the target, and Cargo
+compiles a crate and all that it needs in one command. So name each project
+behind the first one too: `{ "target": "generate-proto", "projects":
+["schema"] }`.
 
 A plugin stops with an error that names `nx.json` when an option is unknown or
 has a wrong type. To change one target of one project, set it in the
@@ -56,7 +73,6 @@ workspace, with the name of the package and the tag `rust`.
 | `lint` | `cargo clippy -p <package> --all-targets -- -D warnings` |
 | `test` | `cargo nextest run -p <package>` |
 | `test-docs` | `cargo test --doc -p <package>`, if the package can have doc tests |
-| `generate-rust-proto` | The `generate-proto` target of each crate that the package needs |
 
 Each target has no cache until `targetDefaults` or a `project.json` sets one,
 because the inputs of a Rust build depend on the repository.
@@ -64,7 +80,6 @@ because the inputs of a Rust build depend on the repository.
 | Option | Meaning |
 | --- | --- |
 | `args` | The arguments that `build`, `check`, `lint`, `test` or `test-docs` adds to its command, by the name of the target |
-| `auditProject` | The root of the project that gets `lint-cargo-deny`. Without it, the plugin adds no audit |
 | `fuzzTags` | The tags of each fuzz project |
 
 A `fuzz/Cargo.toml` is a project with one `fuzz-<name>` target for each binary
@@ -85,8 +100,6 @@ name.
 
 | Option | Meaning |
 | --- | --- |
-| `hkFormatStep` | The [hk](https://hk.jdx.dev) step that `fmt` and `lint` use for the format in place of `golangci-lint fmt` |
-| `lcov` | Whether `test` writes `coverage/<project>/test/all/lcov.info`. Each `go.mod` then needs [gcov2lcov](https://github.com/jandelgado/gcov2lcov) as a `tool`. The default is `false` |
 | `lintInputs` | The inputs that `lint` adds, such as the root configuration of golangci-lint |
 | `testInputs` | The inputs that `test` adds |
 

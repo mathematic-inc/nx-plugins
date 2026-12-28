@@ -15,7 +15,6 @@ const crate = (name: string) =>
 // One crate at the root of the repository, with the folder that `cargo fuzz init` makes.
 const files = {
   "Cargo.toml": `[workspace]\n${crate("reader")}`,
-  "buf.gen.yaml": "",
   "src/lib.rs": "",
   "fuzz/Cargo.toml": `[workspace]\n${crate("reader-fuzz")}[[bin]]\nname = "read"\npath = "read.rs"\n`,
 };
@@ -31,9 +30,7 @@ async function inferProjects(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   }
-  const configFiles = Object.keys(workspaceFiles).filter((file) =>
-    /(?:Cargo\.toml|buf\.gen\.yaml)$/v.test(file),
-  );
+  const configFiles = Object.keys(workspaceFiles).filter((file) => file.endsWith("Cargo.toml"));
   const nodes = await createNodes[1](configFiles, options, {
     workspaceRoot,
     nxJsonConfiguration: {},
@@ -44,13 +41,6 @@ async function inferProjects(
   }
   return projects;
 }
-
-test("a crate at the root generates its own Buf code", async () => {
-  const projects = await inferProjects();
-  assert.deepEqual(projects["."]?.targets?.["generate-rust-proto"]?.dependsOn, [
-    "reader:generate-proto",
-  ]);
-});
 
 test("a crate at the root has an edge to the project of each path dependency", async () => {
   const fileMap = { projectFileMap: {}, nonProjectFiles: [] };
@@ -75,15 +65,6 @@ test("a fuzz folder at the root is a project", async () => {
   assert.equal(projects.fuzz?.name, "reader-fuzz");
   assert.deepEqual(projects.fuzz.tags, ["type:test"]);
   assert.ok(projects.fuzz.targets?.["fuzz-read"]);
-});
-
-test("only the audit project gets the audits", async () => {
-  assert.deepEqual(Object.keys(await inferProjects()), [".", "fuzz"]);
-  const projects = await inferProjects({ auditProject: "tools" });
-  assert.deepEqual(projects.tools?.targets?.["lint-cargo-deny-fuzz"]?.dependsOn, [
-    "lint-cargo-fetch-fuzz",
-  ]);
-  assert.ok(projects.tools.targets["lint-cargo-deny"]);
 });
 
 test("the options add arguments to the command of each target", async () => {

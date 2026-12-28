@@ -31,10 +31,6 @@
       "types": "./build/go/index.d.ts",
       "default": "./build/go/index.js"
     },
-    "./go/rewrite-lcov-paths": {
-      "types": "./build/go/rewrite-lcov-paths.d.ts",
-      "default": "./build/go/rewrite-lcov-paths.js"
-    },
     "./hk": {
       "types": "./build/hk/index.d.ts",
       "default": "./build/hk/index.js"

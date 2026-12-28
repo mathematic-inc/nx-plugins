@@ -20,6 +20,9 @@ reviewed proposal with our agents, so we review the idea first.
 A plugin holds no name, path or tool choice of one repository. Make each of them
 an option in `nx.json`, with a default that works without it.
 
+A plugin knows only the tool that it is for. A repository joins two tools in its
+own `nx.json` and `project.json` files.
+
 ## Pull requests
 
 GitHub limits pull request creation to Mathematic maintainers and repository

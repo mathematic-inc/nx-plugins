@@ -10,7 +10,6 @@ import {
 import { z } from "zod";
 
 import { readOptions } from "../options.ts";
-import { auditNode } from "./audit.ts";
 import { cargoDependencies, cargoTarget, readCargoMetadata, rustEnvironment } from "./cargo.ts";
 import { fuzzProjects } from "./fuzz.ts";
 
@@ -19,48 +18,21 @@ const optionsSchema = z.strictObject({
   args: z
     .partialRecord(z.enum(["build", "check", "lint", "test", "test-docs"]), z.array(z.string()))
     .default({}),
-  /** The root of the project that gets the `cargo deny` targets. Without it, the plugin adds none. */
-  auditProject: z.string().optional(),
   /** The tags of each fuzz project. */
   fuzzTags: z.array(z.string()).default([]),
 });
 
 export const createNodes: CreateNodes = [
-  "**/{Cargo.toml,buf.gen.yaml}",
+  "**/Cargo.toml",
   (allMatchingConfigFiles, pluginOptions, { workspaceRoot }) => {
-    const { args, auditProject, fuzzTags } = readOptions("rust", optionsSchema, pluginOptions);
+    const { args, fuzzTags } = readOptions("rust", optionsSchema, pluginOptions);
     const env = rustEnvironment(workspaceRoot);
     const { packages, crateNames } = readCargoMetadata(workspaceRoot, env);
-    const configFiles = new Set(allMatchingConfigFiles);
-    const bufCrates = new Set<string>();
-    const dependencies = new Map<string, string[]>();
-    const projects = packages.map((crate) => {
+    const nodes: CreateNodesResultArray = packages.map((crate) => {
+      const { name } = crate;
       const manifest = normalizePath(relative(workspaceRoot, crate.manifest_path));
       const root = posix.dirname(manifest);
-      if (configFiles.has(posix.join(root, "buf.gen.yaml"))) {
-        bufCrates.add(crate.name);
-      }
-      dependencies.set(crate.name, cargoDependencies(crate, crateNames));
-      return {
-        manifest,
-        root,
-        name: crate.name,
-        hasDocTests: crate.targets.some(({ doctest }) => doctest),
-      };
-    });
-
-    const nodes: CreateNodesResultArray = projects.map(({ manifest, root, name, hasDocTests }) => {
-      // `^generate-proto` stops at the first match on each path. Tests need dev dependencies, which can form cycles.
-      const requiredCrates = new Set([name]);
-      const generators: string[] = [];
-      for (const crate of requiredCrates) {
-        if (bufCrates.has(crate)) {
-          generators.push(`${crate}:generate-proto`);
-        }
-        for (const dependency of dependencies.get(crate) ?? []) {
-          requiredCrates.add(dependency);
-        }
-      }
+      const hasDocTests = crate.targets.some(({ doctest }) => doctest);
       const target = (
         words: readonly string[],
         targetArgs: readonly string[] = [],
@@ -72,10 +44,12 @@ export const createNodes: CreateNodes = [
           projects: {
             [root]: {
               name,
-              metadata: { cargoPackage: name, cargoDependencies: dependencies.get(name) },
+              metadata: {
+                cargoPackage: name,
+                cargoDependencies: cargoDependencies(crate, crateNames),
+              },
               tags: ["rust"],
               targets: {
-                "generate-rust-proto": { executor: "nx:noop", dependsOn: generators },
                 build: target(["build"], args.build),
                 check: target(["check"], args.check),
                 lint: target(
@@ -95,11 +69,7 @@ export const createNodes: CreateNodes = [
     const fuzzManifests = allMatchingConfigFiles.filter((file) =>
       `/${file}`.endsWith("/fuzz/Cargo.toml"),
     );
-    return [
-      ...nodes,
-      ...(auditProject === undefined ? [] : [auditNode(auditProject, fuzzManifests)]),
-      ...fuzzProjects(workspaceRoot, fuzzManifests, env, crateNames, fuzzTags),
-    ];
+    return [...nodes, ...fuzzProjects(workspaceRoot, fuzzManifests, env, crateNames, fuzzTags)];
   },
 ];
 

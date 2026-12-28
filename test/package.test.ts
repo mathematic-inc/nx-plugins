@@ -85,7 +85,6 @@ test("Nx infers projects from the built package and runs a target with its execu
       "build",
       "check",
       "test-docs",
-      "generate-rust-proto",
       "generate-proto",
       "generate",
       "image",
