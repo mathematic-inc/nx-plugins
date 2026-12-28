@@ -25,6 +25,7 @@ jobs:
       - name: Install Node.js, pnpm and mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
+          cache: false
           install_args: node pnpm
       - name: Check that the tag names the package version
         run: |
