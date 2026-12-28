@@ -262,7 +262,7 @@ test("a generator in any template adds what its options give", async () => {
   const target = projects.client?.targets?.["generate-proto"];
   assert.deepEqual(target?.inputs, [
     "shared",
-    { externalDependencies: ["@mathematic-inc/nx-plugins"] },
+    "{workspaceRoot}/**/buf.{yaml,lock}",
     "{projectRoot}/buf.gen.yaml",
     "{projectRoot}/buf.gen.extra.yaml",
     "{workspaceRoot}/client/**/*.proto",

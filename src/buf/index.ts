@@ -10,7 +10,7 @@ import {
 import { parse } from "yaml";
 import { z } from "zod";
 
-import { inputsSchema, packageInput, readOptions, runExecutor } from "../options.ts";
+import { inputsSchema, packageInputs, readOptions, runExecutor } from "../options.ts";
 
 const optionsSchema = z.strictObject({
   /** The inputs of each target. */
@@ -181,7 +181,8 @@ function bufProject(
     dependsOn: generators.flatMap(({ dependsOn }) => dependsOn),
     inputs: [
       ...options.inputs,
-      packageInput,
+      ...packageInputs(workspaceRoot),
+      "{workspaceRoot}/**/buf.{yaml,lock}",
       ...templateFiles.map((file) => `{projectRoot}/${file}`),
       ...inputs,
       ...generators.flatMap((generator) => generator.inputs),

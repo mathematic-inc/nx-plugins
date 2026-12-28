@@ -12,7 +12,7 @@ import { createNodes } from "./index.ts";
 const secret = { id: "registry", env: "REGISTRY_TOKEN", program: "./with-token" };
 
 /** Runs the command of an image with programs that print their arguments and the secret in place of Docker. */
-async function build(options: unknown, secretId = "") {
+async function build(options: unknown, secretId = "", env?: Readonly<Record<string, string>>) {
   using folder = mkdtempDisposableSync(join(tmpdir(), "nx-buildx-"));
   const [node] = await createNodes[1](["apps/web/Dockerfile"], options, {
     workspaceRoot: folder.path,
@@ -35,7 +35,11 @@ async function build(options: unknown, secretId = "") {
   const { status, stdout, stderr } = spawnSync(program, args, {
     cwd: folder.path,
     encoding: "utf8",
-    env: { PATH: `${folder.path}:${process.env.PATH}`, IMAGE: "web", REGISTRY_TOKEN: "outside" },
+    env: {
+      PATH: `${folder.path}:${process.env.PATH}`,
+      REGISTRY_TOKEN: "outside",
+      ...(env ?? { IMAGE: "web" }),
+    },
   });
   return { status, stderr, lines: stdout.trimEnd().split("\n") };
 }
@@ -85,6 +89,25 @@ test("an unknown secret stops the build before Docker starts", async () => {
     assert.match(stderr, /Unknown secretId: other/v);
     assert.deepEqual(lines, [""]);
   }
+});
+
+test("each image has its own cache where the value has {image}", async () => {
+  const { lines } = await build(undefined, "", {
+    IMAGE: "web",
+    IMAGE_CACHE_FROM: "type=registry,ref=registry.example.com/{image}:cache",
+    IMAGE_CACHE_TO: "type=gha,scope={image}",
+  });
+  assert.equal(
+    lines[lines.indexOf("--cache-from") + 1],
+    "type=registry,ref=registry.example.com/web:cache",
+  );
+  assert.equal(lines[lines.indexOf("--cache-to") + 1], "type=gha,scope=web");
+});
+
+test("an image with no name stops the build", async () => {
+  const { status, stderr } = await build(undefined, "", { IMAGE: "" });
+  assert.notEqual(status, 0);
+  assert.match(stderr, /Set the option image of this project/v);
 });
 
 test("a value that Bash would expand is an error that names nx.json", async () => {

@@ -167,6 +167,35 @@ test("continueOnError runs every step and lists only the failed commands in orde
   expect(task.stderr).toBe(`Failed: ${firstCommand.join(" ")}\nFailed: ${lastCommand.join(" ")}\n`);
 });
 
+test("a program that is absent gives the reason", async () => {
+  const task = await execute({ command: ["no-such-program", "--flag"] });
+  expect(task.success).toBe(false);
+  expect(task.stderr).toBe("Failed: no-such-program --flag: spawn no-such-program ENOENT\n");
+});
+
+test("a configuration replaces the options that it names", async () => {
+  using directory = mkdtempDisposableSync(join(tmpdir(), "nx-tasks-"));
+  const { success } = await run(
+    {},
+    {
+      root: directory.path,
+      projectName: "fixture",
+      targetName: "test",
+      configurationName: "production",
+      target: {
+        options: {
+          command: node("require('fs').writeFileSync('mode', process.env.MODE)"),
+          env: { MODE: "development" },
+        },
+        configurations: { production: { env: { MODE: "production" } } },
+      },
+      taskGraph: { tasks: { "fixture:test:production": { overrides: {} } } },
+    },
+  );
+  expect(success).toBe(true);
+  expect(readFileSync(join(directory.path, "mode"), "utf8")).toBe("production");
+});
+
 test("a failed step stops the task without continueOnError", async () => {
   const task = await execute({
     commands: [{ command: node("process.exitCode = 1") }, { command: node(""), stdout: "result" }],

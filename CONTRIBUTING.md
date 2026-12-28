@@ -23,6 +23,12 @@ an option in `nx.json`, with a default that works without it.
 A plugin knows only the tool that it is for. A repository joins two tools in its
 own `nx.json` and `project.json` files.
 
+## Lints and lint tests
+
+hk runs lints, outside Nx, so no plugin here runs hk. A lint that is expensive
+enough to need a cache moves out of hk and becomes a target of a plugin. We call
+it a lint test, because Nx runs and caches it like a test.
+
 ## Pull requests
 
 GitHub limits pull request creation to Mathematic maintainers and repository

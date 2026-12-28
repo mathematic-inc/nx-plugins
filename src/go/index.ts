@@ -10,19 +10,9 @@ import {
 import { z } from "zod";
 
 import { toolPrefix } from "../mise.ts";
-import { inputsSchema, packageInput, readOptions, runExecutor } from "../options.ts";
+import { packageInputs, readOptions, runExecutor, type Inputs } from "../options.ts";
 
-const optionsSchema = z.strictObject({
-  /** The inputs that `lint` adds, such as the configuration of golangci-lint in the root of the workspace. */
-  lintInputs: inputsSchema.default([]),
-  /** The inputs that `test` adds. */
-  testInputs: inputsSchema.default([]),
-});
-type Inputs = NonNullable<TargetConfiguration["inputs"]>;
-interface Options {
-  readonly lintInputs: Inputs;
-  readonly testInputs: Inputs;
-}
+const optionsSchema = z.strictObject({});
 
 const goEnvironment =
   "go env GOVERSION GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT GOTOOLCHAIN";
@@ -31,7 +21,7 @@ function goInputs(workspaceRoot: string): Inputs {
   return [
     "default",
     "^default",
-    packageInput,
+    ...packageInputs(workspaceRoot),
     "{workspaceRoot}/go.work",
     "{workspaceRoot}/go.work.sum",
     "{workspaceRoot}/**/go.{mod,sum}",
@@ -42,39 +32,17 @@ function goInputs(workspaceRoot: string): Inputs {
   ];
 }
 
-function moduleTargets(
-  root: string,
-  { lintInputs, testInputs }: Options,
-  workspaceRoot: string,
-): Record<string, TargetConfiguration> {
+function moduleTargets(root: string, workspaceRoot: string): Record<string, TargetConfiguration> {
+  const goTarget = (...args: readonly string[]) => ({
+    executor: runExecutor,
+    options: { cwd: root, command: ["go", ...args, "./..."] },
+  });
+  const cached = { cache: true, inputs: goInputs(workspaceRoot), outputs: [] };
   return {
-    fmt: {
-      executor: runExecutor,
-      cache: false,
-      options: { cwd: root, command: ["golangci-lint", "fmt", "./..."] },
-    },
-    lint: {
-      executor: runExecutor,
-      cache: true,
-      options: {
-        cwd: root,
-        commands: [
-          { command: ["golangci-lint", "fmt", "--diff", "./..."], forwardAllArgs: false },
-          { command: ["go", "vet", "./..."], forwardAllArgs: false },
-          { command: ["golangci-lint", "run", "./..."], forwardAllArgs: true },
-        ],
-      },
-      inputs: [...goInputs(workspaceRoot), ...lintInputs],
-      outputs: [],
-    },
-    test: {
-      executor: runExecutor,
-      cache: true,
-      // Nx has its own cache, so `-count=1` turns off the one of Go.
-      options: { cwd: root, command: ["go", "test", "-count=1", "./..."] },
-      inputs: [...goInputs(workspaceRoot), ...testInputs],
-      outputs: [],
-    },
+    fmt: { ...goTarget("fmt"), cache: false },
+    lint: { ...goTarget("vet"), ...cached },
+    // Nx has its own cache, so `-count=1` turns off the one of Go.
+    test: { ...goTarget("test", "-count=1"), ...cached },
   };
 }
 
@@ -129,14 +97,14 @@ const projectName = (modulePath: string) => posix.basename(modulePath.replace(/\
 export const createNodes: CreateNodes = [
   "**/go.mod",
   (files, pluginOptions, { workspaceRoot }) => {
-    const options = readOptions("go", optionsSchema, pluginOptions);
+    readOptions("go", optionsSchema, pluginOptions);
     return files.map((file) => {
       const root = posix.dirname(file);
       const [modulePath] = firstArguments(readDirectives(join(workspaceRoot, file)), "module");
       const name = modulePath === undefined ? undefined : projectName(modulePath);
       return [
         file,
-        { projects: { [root]: { name, targets: moduleTargets(root, options, workspaceRoot) } } },
+        { projects: { [root]: { name, targets: moduleTargets(root, workspaceRoot) } } },
       ];
     });
   },

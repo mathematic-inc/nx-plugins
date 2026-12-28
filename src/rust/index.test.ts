@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { DependencyType, type ProjectConfiguration } from "@nx/devkit";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import { z } from "zod";
 
 import { createDependencies, createNodes } from "./index.ts";
@@ -12,16 +12,15 @@ import { createDependencies, createNodes } from "./index.ts";
 const crate = (name: string) =>
   `[package]\nname = "${name}"\nversion = "0.0.0"\nedition = "2024"\n`;
 
-// One crate at the root of the repository, with the folder that `cargo fuzz init` makes.
 const files = {
   "Cargo.toml": `[workspace]\n${crate("reader")}`,
   "src/lib.rs": "",
-  "fuzz/Cargo.toml": `[workspace]\n${crate("reader-fuzz")}[[bin]]\nname = "read"\npath = "read.rs"\n`,
 };
 
 async function inferProjects(
   options?: unknown,
   workspaceFiles: Readonly<Record<string, string>> = files,
+  manifests = Object.keys(workspaceFiles).filter((file) => file.endsWith("Cargo.toml")),
 ) {
   using directory = mkdtempDisposableSync(join(realpathSync(tmpdir()), "nx-rust-"));
   const workspaceRoot = directory.path;
@@ -30,8 +29,7 @@ async function inferProjects(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
   }
-  const configFiles = Object.keys(workspaceFiles).filter((file) => file.endsWith("Cargo.toml"));
-  const nodes = await createNodes[1](configFiles, options, {
+  const nodes = await createNodes[1](manifests, options, {
     workspaceRoot,
     nxJsonConfiguration: {},
   });
@@ -48,8 +46,8 @@ test("a crate at the root has an edge to the project of each path dependency", a
     workspaceRoot: ".",
     nxJsonConfiguration: {},
     projects: {
-      reader: { root: ".", metadata: { cargoPackage: "reader", cargoDependencies: ["parser"] } },
-      "@acme/parser": { root: "crates/parser", metadata: { cargoPackage: "parser" } },
+      reader: { root: ".", metadata: { cargoDependencies: ["crates/parser", "crates/absent"] } },
+      "@acme/parser": { root: "crates/parser" },
     },
     fileMap,
     filesToProcess: fileMap,
@@ -60,18 +58,34 @@ test("a crate at the root has an edge to the project of each path dependency", a
   ]);
 });
 
-test("a fuzz folder at the root is a project", async () => {
-  const projects = await inferProjects({ fuzzTags: ["type:test"] });
-  assert.equal(projects.fuzz?.name, "reader-fuzz");
-  assert.deepEqual(projects.fuzz.tags, ["type:test"]);
-  assert.ok(projects.fuzz.targets?.["fuzz-read"]);
+test("a crate that nx.json excludes is no project", async () => {
+  const members = {
+    "Cargo.toml": '[workspace]\nresolver = "3"\nmembers = ["reader", "legacy"]\n',
+    "reader/Cargo.toml": `${crate("reader")}[dependencies]\nlegacy = { path = "../legacy" }\n`,
+    "reader/src/lib.rs": "",
+    "legacy/Cargo.toml": crate("legacy"),
+    "legacy/src/lib.rs": "",
+  };
+  const projects = await inferProjects(undefined, members, ["Cargo.toml", "reader/Cargo.toml"]);
+  assert.deepEqual(Object.keys(projects), ["reader"]);
+  assert.deepEqual(projects.reader?.metadata, { cargoDependencies: ["legacy"] });
+});
+
+test("an error of Cargo names the command and gives its reason", async () => {
+  await assert.rejects(
+    inferProjects(undefined, { "Cargo.toml": "[package" }),
+    /Cannot run `cargo metadata [^]*: error: /v,
+  );
+  vi.stubEnv("PATH", "/nowhere");
+  await assert.rejects(inferProjects(), /Cannot run `cargo metadata .*ENOENT/v);
+  vi.unstubAllEnvs();
 });
 
 test("the options add arguments to the command of each target", async () => {
   const args = {
     check: ["--locked", "--all-targets"],
     lint: ["--locked"],
-    test: ["--locked", "--no-tests=pass"],
+    test: ["--locked"],
   };
   const projects = await inferProjects({ args });
   const command = (target: string) =>
@@ -89,15 +103,7 @@ test("the options add arguments to the command of each target", async () => {
     command("lint"),
     "cargo clippy -p reader --all-targets --locked -- -D warnings".split(" "),
   );
-  assert.deepEqual(command("test"), [
-    "cargo",
-    "nextest",
-    "run",
-    "-p",
-    "reader",
-    "--locked",
-    "--no-tests=pass",
-  ]);
+  assert.deepEqual(command("test"), "cargo test --tests -p reader --locked".split(" "));
 });
 
 test("only a crate with a library has doc tests", async () => {
