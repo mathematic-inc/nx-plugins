@@ -1,0 +1,49 @@
+amends
+  "package://github.com/mathematic-inc/toolconfig/releases/download/v2026.11.6/toolconfig@2026.11.6#/ToolConfig.pkl"
+
+root = true
+
+toolconfig {
+  `extends` =
+    List(new Repository {
+      git = "https://github.com/mathematic-inc/toolconfig-config.git"
+      rev = "2596ab5e899d189899f5c03abf92b989780a28af"
+      path = "profiles/org/.toolconfig.pkl"
+    })
+}
+
+sections {
+  ["*"] {
+    oxlint {
+      rules {
+        ["typescript/prefer-readonly-parameter-types"] {
+          "deny"
+          new {
+            // Nx and the standard library give a callback its types.
+            ignoreInferredTypes = true
+            allow =
+              List(
+                // The rule does not see these standard library types as readonly.
+                new Dynamic {
+                  from = "lib"
+                  name = List("ReadonlyMap", "ReadonlySet")
+                },
+                // Nx declares mutable inputs, and these options hold them.
+                new Dynamic {
+                  from = "file"
+                  path = "src/go/index.ts"
+                  name = List("Options")
+                },
+                // Node.js declares mutable types.
+                new Dynamic {
+                  from = "package"
+                  package = "node:child_process"
+                  name = List("ChildProcess", "SpawnOptions")
+                },
+              )
+          }
+        }
+      }
+    }
+  }
+}

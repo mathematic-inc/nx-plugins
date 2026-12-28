@@ -1,0 +1,14 @@
+{
+  "executors": {
+    "run": {
+      "implementation": "./build/run/index.js",
+      "schema": "./src/run/schema.json",
+      "description": "Run commands in order. Forward the caller's arguments by default."
+    },
+    "fuzz": {
+      "implementation": "./build/run/index.js",
+      "schema": "./src/run/fuzz-schema.json",
+      "description": "Run one cargo-fuzz target."
+    }
+  }
+}

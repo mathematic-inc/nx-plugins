@@ -1,0 +1,60 @@
+{
+  "type": "object",
+  "description": "Expand `{tempDir}`, `{env.NAME}` and `{args.NAME}` in command arrays, shell `args`, `pipe`, `stdout` and `env` values. Expand the default in `{env.NAME:-default}` if NAME is unset or empty. The default can contain one level of these placeholders. Write each failed command to `stderr`.",
+  "properties": {
+    "commands": {
+      "type": "array",
+      "description": "Run these steps in order.",
+      "items": {
+        "type": "object",
+        "required": ["command"],
+        "properties": {
+          "command": {
+            "oneOf": [
+              { "type": "array", "items": { "type": "string" } },
+              {
+                "type": "object",
+                "required": ["shell", "body"],
+                "properties": {
+                  "shell": { "type": "string" },
+                  "body": { "type": "string" },
+                  "args": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "Give these arguments to the body before the caller's arguments."
+                  }
+                }
+              }
+            ]
+          },
+          "forwardAllArgs": {
+            "type": "boolean",
+            "description": "Override `forwardAllArgs` for this step's first command."
+          },
+          "pipe": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Pass the standard output of this step to a second command. Specify the command and its arguments as an array. Wait for both commands even if the first exits with an error."
+          },
+          "stdout": {
+            "oneOf": [{ "type": "string" }, { "type": "boolean", "const": false }],
+            "description": "Write the standard output of the last command in this step to this file. Discard it if false."
+          }
+        }
+      }
+    },
+    "tempDir": {
+      "oneOf": [{ "type": "boolean", "const": true }, { "type": "string" }],
+      "description": "Create {tempDir} in the system temporary folder (true) or in the specified folder. Remove it on success or failure."
+    },
+    "cleanEnv": {
+      "type": "boolean",
+      "description": "Pass only PATH, private HOME and TMPDIR paths, and the variables in env."
+    },
+    "continueOnError": {
+      "type": "boolean",
+      "description": "Continue with the next step after a failed step. The task still fails."
+    }
+  },
+  "additionalProperties": true
+}

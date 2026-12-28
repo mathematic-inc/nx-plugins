@@ -1,0 +1,13 @@
+{
+  "description": "Run a fuzz binary with its corpus and seeds.",
+  "type": "object",
+  "properties": {
+    "fuzzSeconds": {
+      "description": "Set the time limit in whole seconds.",
+      "type": "number",
+      "minimum": 1,
+      "multipleOf": 1
+    }
+  },
+  "additionalProperties": true
+}

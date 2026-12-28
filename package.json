@@ -1,0 +1,82 @@
+{
+  "name": "@mathematic-inc/nx-plugins",
+  "version": "2026.12.0",
+  "description": "Nx plugins that infer projects and tasks for Cargo, Go, Buf, Docker Buildx and hk",
+  "keywords": [
+    "buf",
+    "buildx",
+    "cargo",
+    "go",
+    "hk",
+    "nx",
+    "nx-plugin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mathematic-inc/nx-plugins.git"
+  },
+  "license": "Apache-2.0",
+  "author": "Mathematic Inc",
+  "type": "module",
+  "exports": {
+    "./buf": {
+      "types": "./build/buf/index.d.ts",
+      "default": "./build/buf/index.js"
+    },
+    "./buildx": {
+      "types": "./build/buildx/index.d.ts",
+      "default": "./build/buildx/index.js"
+    },
+    "./go": {
+      "types": "./build/go/index.d.ts",
+      "default": "./build/go/index.js"
+    },
+    "./go/rewrite-lcov-paths": {
+      "types": "./build/go/rewrite-lcov-paths.d.ts",
+      "default": "./build/go/rewrite-lcov-paths.js"
+    },
+    "./hk": {
+      "types": "./build/hk/index.d.ts",
+      "default": "./build/hk/index.js"
+    },
+    "./rust": {
+      "types": "./build/rust/index.d.ts",
+      "default": "./build/rust/index.js"
+    },
+    "./executors.json": "./executors.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "build",
+    "executors.json",
+    "src/run/*.json"
+  ],
+  "scripts": {
+    "audit": "pnpm audit --audit-level high",
+    "build": "tsc -p tsconfig.build.json",
+    "test": "tsc -p tsconfig.build.json && vitest run",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nx/devkit": "catalog:",
+    "@types/node": "catalog:",
+    "nx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@nx/devkit": "^24.1.0"
+  },
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "engines": {
+    "node": ">=24.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "executors": "./executors.json"
+}
