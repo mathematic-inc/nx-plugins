@@ -60,8 +60,24 @@ mise run check
 
 ## Release
 
-1. Set the next version in `package.json`. Versions are `YYYY.M.MICRO`.
-2. Merge the change, and push the tag `v<version>` on its commit.
+[Sampo](https://github.com/bruits/sampo) sets the versions. A version is
+`YYYY.M.MICRO`.
 
-The `Release` workflow publishes the package to npm and creates the GitHub
-release.
+1. Add a change file, `.sampo/changesets/<name>.md`, to each pull request that
+   changes the package:
+
+   ```md
+   ---
+   npm/@mathematic-inc/nx-plugins: minor
+   ---
+
+   Tell a user of the package what changed.
+   ```
+
+   `major`, `minor` or `patch` selects only the heading in `CHANGELOG.md`.
+
+2. The `Release` workflow opens a release pull request, and updates it after
+   each merge. The pull request sets the version and writes `CHANGELOG.md`.
+
+3. Merge the release pull request. The workflow publishes the package to npm and
+   creates the GitHub release.
