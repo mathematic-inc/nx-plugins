@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempDisposableSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   symlinkSync,
@@ -15,10 +16,13 @@ import { test } from "vitest";
 import { z } from "zod";
 
 const packageRoot = resolve(import.meta.dirname, "..");
-const plugins = ["buf", "buildx", "cargo-fuzz", "go", "rust"];
+// The folder `run` holds the executor, and each other folder is a plugin.
+const plugins = readdirSync(join(packageRoot, "src"), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && entry.name !== "run")
+  .map(({ name }) => name);
 
 // Nx loads the built package from `node_modules`, where Node does not run TypeScript.
-test("Nx infers projects from the built package and runs a target with its executor", () => {
+test("Nx loads each plugin of the built package and runs a target with its executor", () => {
   using folder = mkdtempDisposableSync(join(realpathSync(tmpdir()), "nx-plugins-"));
   const root = folder.path;
   const files = {
@@ -30,13 +34,6 @@ test("Nx infers projects from the built package and runs a target with its execu
     "Cargo.toml": '[workspace]\nresolver = "3"\nmembers = ["reader"]\n',
     "reader/Cargo.toml": '[package]\nname = "reader"\nversion = "0.0.0"\nedition = "2024"\n',
     "reader/src/lib.rs": "",
-    "reader/fuzz/Cargo.toml":
-      '[workspace]\n[package]\nname = "reader-fuzz"\nversion = "0.0.0"\nedition = "2024"\n[[bin]]\nname = "read"\npath = "read.rs"\n',
-    "api/go.mod": "module example.test/api\n\ngo 1.26\n",
-    "schema/buf.gen.yaml": "plugins: [{ local: protoc-gen-es, out: gen }]\n",
-    "schema/project.json": '{ "name": "schema" }',
-    "web/Dockerfile": "FROM scratch\n",
-    "web/project.json": '{ "name": "web" }',
   };
   for (const [file, text] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -67,22 +64,6 @@ test("Nx infers projects from the built package and runs a target with its execu
     .object({ graph: z.object({ nodes: z.record(z.string(), project) }) })
     .parse(JSON.parse(readFileSync(join(root, "graph.json"), "utf8")));
   const targets = Object.values(graph.nodes).flatMap(({ data }) => Object.keys(data.targets));
-  assert.deepEqual(
-    new Set(targets),
-    new Set([
-      "fmt",
-      "lint",
-      "test",
-      "build",
-      "check",
-      "test-docs",
-      "generate-proto",
-      "generate",
-      "image",
-      "fuzz",
-      "fetch-fuzz",
-      "fuzz-read",
-    ]),
-  );
+  assert.deepEqual(new Set(targets), new Set(["build", "check", "lint", "test", "test-docs"]));
   nx("run", "reader:check", "--outputStyle=static", "--", "--offline");
 }, 60_000);

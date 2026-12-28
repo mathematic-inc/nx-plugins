@@ -23,6 +23,9 @@ an option in `nx.json`, with a default that works without it.
 A plugin knows only the tool that it is for. A repository joins two tools in its
 own `nx.json` and `project.json` files.
 
+No file has a list of all the plugins. The README, tests and options of a plugin
+are in its folder, so a new plugin changes no other file.
+
 ## Lints and lint tests
 
 hk runs lints, outside Nx, so no plugin here runs hk. A lint that is expensive
