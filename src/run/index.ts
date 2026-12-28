@@ -21,7 +21,7 @@ interface Step {
   readonly stdout?: string | false;
 }
 interface Options {
-  readonly cwd: string;
+  readonly cwd?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly command?: Command;
   readonly forwardAllArgs?: boolean;
@@ -34,7 +34,10 @@ interface Options {
 type Context = Readonly<
   Pick<ExecutorContext, "root" | "projectName" | "targetName" | "configurationName">
 > & {
-  readonly target?: { readonly options?: Options };
+  readonly target?: {
+    readonly options?: Options;
+    readonly configurations?: Readonly<Record<string, Options>>;
+  };
   readonly taskGraph?: {
     readonly tasks: Readonly<
       Record<string, { readonly overrides: Readonly<Record<string, unknown>> }>
@@ -49,13 +52,16 @@ function start([program, ...args]: readonly string[], options: SpawnOptions): Ch
   return spawn(program, args, options);
 }
 
-function succeeded(child: ChildProcess): Promise<boolean> {
+/** Gives the text to add to the name of a command that failed. */
+type Failure = string | undefined;
+
+function failure(child: ChildProcess): Promise<Failure> {
   return new Promise((done) => {
-    child.once("error", () => {
-      done(false);
+    child.once("error", ({ message }) => {
+      done(`: ${message}`);
     });
     child.once("close", (status) => {
-      done(status === 0);
+      done(status === 0 ? undefined : "");
     });
   });
 }
@@ -165,7 +171,7 @@ async function runStep(
       env,
       stdio: ["inherit", pipeArgv ? "pipe" : stdout, "inherit"],
     });
-    const checks: [string, Promise<boolean>][] = [[argv.join(" "), succeeded(producer)]];
+    const checks: [string, Promise<Failure>][] = [[argv.join(" "), failure(producer)]];
     if (pipeArgv && producer.stdout) {
       const consumer = start([...prefix, ...pipeArgv], {
         cwd,
@@ -176,20 +182,20 @@ async function runStep(
         throw new Error("The pipe has no input.");
       }
       checks.push(
-        [pipeArgv.join(" "), succeeded(consumer)],
+        [pipeArgv.join(" "), failure(consumer)],
         [
           `pipe from ${argv.join(" ")} to ${pipeArgv.join(" ")}`,
           pipeline(producer.stdout, consumer.stdin).then(
-            () => true,
-            () => false,
+            () => undefined,
+            () => "",
           ),
         ],
       );
     }
-    const results = await Promise.all(checks.map(([, result]) => result));
-    return checks
-      .filter((_, index) => results[index] !== true)
-      .map(([failedCommand]) => failedCommand);
+    const results = await Promise.all(
+      checks.map(async ([name, result]) => ({ name, reason: await result })),
+    );
+    return results.flatMap(({ name, reason }) => (reason === undefined ? [] : [name + reason]));
   } catch (error) {
     return [`${argv.join(" ")}: ${error instanceof Error ? error.message : String(error)}`];
   }
@@ -202,10 +208,11 @@ export default async function run(
   const { root, projectName, targetName, configurationName } = context;
   const id = [projectName, targetName, configurationName].filter(Boolean).join(":");
   const task = context.taskGraph?.tasks[id];
-  const options = context.target?.options;
-  if (task === undefined || options === undefined) {
+  if (task === undefined || context.target === undefined) {
     throw new Error(`Missing configuration for ${id}`);
   }
+  const configuration = context.target.configurations?.[configurationName ?? ""];
+  const options: Options = { ...context.target.options, ...configuration };
 
   // run-commands treats flags such as --env and --cwd as executor options, even after --.
   const argvKey = "__overrides_unparsed__";
@@ -213,9 +220,13 @@ export default async function run(
   if (!Array.isArray(args) || !args.every((arg): arg is string => typeof arg === "string")) {
     throw new Error(`Invalid arguments for ${id}`);
   }
-  const cwd = resolve(root, options.cwd);
+  const cwd = resolve(root, options.cwd ?? ".");
   const steps: readonly Step[] | undefined =
-    options.commands ?? (options.command && [{ command: options.command }]);
+    // The `command` of a configuration also replaces the `commands` of the target.
+    configuration?.commands ??
+    (configuration?.command && [{ command: configuration.command }]) ??
+    options.commands ??
+    (options.command && [{ command: options.command }]);
   if (steps === undefined || steps.length === 0) {
     throw new Error(`Missing command for ${id}`);
   }

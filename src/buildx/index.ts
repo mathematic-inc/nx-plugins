@@ -34,10 +34,11 @@ export const createNodes: CreateNodes = [
     const build = [
       'docker buildx build --file "$1" ${IMAGE_STAGE:+--target "$IMAGE_STAGE"}',
       `--output "\${IMAGE_OUTPUT:-type=image,unpack=false},name=${namePrefix}$IMAGE,rewrite-timestamp=true"`,
-      '${IMAGE_CACHE_FROM:+--cache-from "$IMAGE_CACHE_FROM,name=$IMAGE"}',
-      '${IMAGE_CACHE_TO:+--cache-to "$IMAGE_CACHE_TO,name=$IMAGE"}',
+      '${IMAGE_CACHE_FROM:+--cache-from "${IMAGE_CACHE_FROM//\\{image\\}/$IMAGE}"}',
+      '${IMAGE_CACHE_TO:+--cache-to "${IMAGE_CACHE_TO//\\{image\\}/$IMAGE}"}',
     ].join(" ");
     const command = [
+      ': "${IMAGE:?Set the option image of this project.}"',
       `case $2 in`,
       ...(secret === undefined
         ? [`'') exec ${build} "\${@:3}" ;;`]
@@ -54,7 +55,8 @@ export const createNodes: CreateNodes = [
         executor: runExecutor,
         options: {
           cwd: ".",
-          image: basename(root),
+          // A folder names its image. The root of the workspace has no fixed name.
+          image: root === "." ? "" : basename(root),
           stage: "",
           secretId: "",
           env: { IMAGE: "{args.image}", IMAGE_STAGE: "{args.stage}" },

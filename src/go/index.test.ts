@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
 
@@ -110,37 +110,18 @@ async function inferProject(options?: unknown, modulePath = "example.test/api") 
   return node?.[1].projects?.["services/api"];
 }
 
-const inferTargets = async (options?: unknown) => (await inferProject(options))?.targets ?? {};
-
 test("the module path names the project, without a major version", async () => {
   assert.equal((await inferProject(undefined, "example.test/mail"))?.name, "mail");
   assert.equal((await inferProject(undefined, "example.test/mail/v2"))?.name, "mail");
 });
 
-test("golangci-lint formats a module, and a named step of hk replaces it", async () => {
-  const { fmt, lint } = await inferTargets();
-  assert.deepEqual(fmt?.options, {
-    cwd: "services/api",
-    command: ["golangci-lint", "fmt", "./..."],
-  });
-  assert.deepEqual(z.object({ commands: z.array(z.unknown()) }).parse(lint?.options).commands[0], {
-    command: ["golangci-lint", "fmt", "--diff", "./..."],
-    forwardAllArgs: false,
-  });
-  const targets = await inferTargets({ hkFormatStep: "gofmt" });
-  assert.deepEqual(targets.fmt?.options, {
-    cwd: "services/api",
-    command: ["hk", "fix", "--step", "gofmt", "--glob", "services/api/**/*.go"],
-  });
-});
-
-test("`test` writes an LCOV report only with the option", async () => {
-  const { test: plain } = await inferTargets();
-  assert.deepEqual(plain?.options, {
-    cwd: "services/api",
-    command: ["go", "test", "-count=1", "./..."],
-  });
-  assert.deepEqual(plain.outputs, []);
-  const { test: covered } = await inferTargets({ lcov: true });
-  assert.deepEqual(covered?.outputs, ["{workspaceRoot}/coverage/services/api/test/all/lcov.info"]);
+test("the options of a target hold the version of this package", async () => {
+  const project = await inferProject();
+  const { version } = z
+    .object({ version: z.string() })
+    .parse(JSON.parse(readFileSync("package.json", "utf8")));
+  assert.equal(
+    z.object({ pluginVersion: z.string() }).parse(project?.targets?.test?.options).pluginVersion,
+    version,
+  );
 });

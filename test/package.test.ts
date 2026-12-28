@@ -15,7 +15,7 @@ import { test } from "vitest";
 import { z } from "zod";
 
 const packageRoot = resolve(import.meta.dirname, "..");
-const plugins = ["buf", "buildx", "go", "rust"];
+const plugins = ["buf", "buildx", "cargo-fuzz", "go", "rust"];
 
 // Nx loads the built package from `node_modules`, where Node does not run TypeScript.
 test("Nx infers projects from the built package and runs a target with its executor", () => {
@@ -25,20 +25,13 @@ test("Nx infers projects from the built package and runs a target with its execu
     "package.json": '{ "name": "fixture", "private": true }',
     "nx.json": JSON.stringify({
       neverConnectToCloud: true,
-      plugins: [
-        ...plugins.map((plugin) => `@mathematic-inc/nx-plugins/${plugin}`),
-        {
-          plugin: "@mathematic-inc/nx-plugins/hk",
-          options: { project: "checks", groupsFile: "checks/groups.json" },
-        },
-      ],
+      plugins: plugins.map((plugin) => `@mathematic-inc/nx-plugins/${plugin}`),
     }),
-    "hk.pkl": "",
-    "checks/project.json": '{ "name": "checks" }',
-    "checks/groups.json": '[{ "target": "lint-shell", "steps": ["shellcheck"], "inputs": [] }]',
     "Cargo.toml": '[workspace]\nresolver = "3"\nmembers = ["reader"]\n',
     "reader/Cargo.toml": '[package]\nname = "reader"\nversion = "0.0.0"\nedition = "2024"\n',
     "reader/src/lib.rs": "",
+    "reader/fuzz/Cargo.toml":
+      '[workspace]\n[package]\nname = "reader-fuzz"\nversion = "0.0.0"\nedition = "2024"\n[[bin]]\nname = "read"\npath = "read.rs"\n',
     "api/go.mod": "module example.test/api\n\ngo 1.26\n",
     "schema/buf.gen.yaml": "plugins: [{ local: protoc-gen-es, out: gen }]\n",
     "schema/project.json": '{ "name": "schema" }',
@@ -77,18 +70,18 @@ test("Nx infers projects from the built package and runs a target with its execu
   assert.deepEqual(
     new Set(targets),
     new Set([
-      "lint-shell",
-      "lint-hk-live",
       "fmt",
       "lint",
       "test",
       "build",
       "check",
       "test-docs",
-      "generate-rust-proto",
       "generate-proto",
       "generate",
       "image",
+      "fuzz",
+      "fetch-fuzz",
+      "fuzz-read",
     ]),
   );
   nx("run", "reader:check", "--outputStyle=static", "--", "--offline");

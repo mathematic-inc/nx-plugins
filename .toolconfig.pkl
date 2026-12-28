@@ -28,12 +28,6 @@ sections {
                   from = "lib"
                   name = List("ReadonlyMap", "ReadonlySet")
                 },
-                // Nx declares mutable inputs, and these options hold them.
-                new Dynamic {
-                  from = "file"
-                  path = "src/go/index.ts"
-                  name = List("Options")
-                },
                 // Node.js declares mutable types.
                 new Dynamic {
                   from = "package"

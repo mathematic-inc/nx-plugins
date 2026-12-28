@@ -10,25 +10,9 @@ import {
 import { z } from "zod";
 
 import { toolPrefix } from "../mise.ts";
-import { inputsSchema, packageInput, packageName, readOptions, runExecutor } from "../options.ts";
+import { noPackages, readOptions, runExecutor, versionOption, type Inputs } from "../options.ts";
 
-const optionsSchema = z.strictObject({
-  /** The hk step that checks the format. Without it, `golangci-lint fmt` does. */
-  hkFormatStep: z.string().optional(),
-  /** Whether `test` writes an LCOV report. Each `go.mod` then has gcov2lcov as a `tool`. */
-  lcov: z.boolean().default(false),
-  /** The inputs that `lint` adds, such as the configuration of golangci-lint in the root of the workspace. */
-  lintInputs: inputsSchema.default([]),
-  /** The inputs that `test` adds. */
-  testInputs: inputsSchema.default([]),
-});
-type Inputs = NonNullable<TargetConfiguration["inputs"]>;
-interface Options {
-  readonly hkFormatStep?: string | undefined;
-  readonly lcov: boolean;
-  readonly lintInputs: Inputs;
-  readonly testInputs: Inputs;
-}
+const optionsSchema = z.strictObject({});
 
 const goEnvironment =
   "go env GOVERSION GOOS GOARCH GOAMD64 GOARM64 CGO_ENABLED GOFLAGS GOEXPERIMENT GOTOOLCHAIN";
@@ -37,7 +21,7 @@ function goInputs(workspaceRoot: string): Inputs {
   return [
     "default",
     "^default",
-    packageInput,
+    ...noPackages,
     "{workspaceRoot}/go.work",
     "{workspaceRoot}/go.work.sum",
     "{workspaceRoot}/**/go.{mod,sum}",
@@ -48,103 +32,17 @@ function goInputs(workspaceRoot: string): Inputs {
   ];
 }
 
-function testTarget(
-  root: string,
-  { lcov, testInputs }: Options,
-  workspaceRoot: string,
-): TargetConfiguration {
-  const target = {
+function moduleTargets(root: string, workspaceRoot: string): Record<string, TargetConfiguration> {
+  const goTarget = (...args: readonly string[]) => ({
     executor: runExecutor,
-    cache: true,
-    inputs: [...goInputs(workspaceRoot), ...testInputs],
-  };
-  // Nx has its own cache, so `-count=1` turns off the one of Go.
-  const command = ["go", "test", "-count=1"];
-  if (!lcov) {
-    return { ...target, options: { cwd: root, command: [...command, "./..."] }, outputs: [] };
-  }
-
-  const coverageDir = posix.join("coverage", root, "test/all");
-  const relativeCoverageDir = posix.relative(root, coverageDir);
-  const profile = `${relativeCoverageDir}/cover.out`;
-  const report = `${relativeCoverageDir}/lcov.info`;
+    options: { ...versionOption, cwd: root, command: ["go", ...args, "./..."] },
+  });
+  const cached = { cache: true, inputs: goInputs(workspaceRoot), outputs: [] };
   return {
-    ...target,
-    options: {
-      cwd: root,
-      coverpkg: "./...",
-      commands: [
-        {
-          command: [
-            "node",
-            "-e",
-            "require('node:fs').mkdirSync(process.argv[1], { recursive: true })",
-            relativeCoverageDir,
-          ],
-          forwardAllArgs: false,
-        },
-        {
-          command: [...command, "-coverpkg={args.coverpkg}", "-coverprofile", profile, "./..."],
-          forwardAllArgs: true,
-        },
-        {
-          command: [
-            "go",
-            "tool",
-            "gcov2lcov",
-            "-use-absolute-source-path",
-            "-infile",
-            profile,
-            "-outfile",
-            report,
-          ],
-          forwardAllArgs: false,
-        },
-        {
-          // Node finds the package from the module's folder, so the target holds no path of this checkout.
-          command: ["node", "-e", `import('${packageName}/go/rewrite-lcov-paths')`, report],
-          forwardAllArgs: false,
-        },
-      ],
-    },
-    outputs: [`{workspaceRoot}/${coverageDir}/lcov.info`],
-  };
-}
-
-function moduleTargets(
-  root: string,
-  options: Options,
-  workspaceRoot: string,
-): Record<string, TargetConfiguration> {
-  const { hkFormatStep, lintInputs } = options;
-  const hkArgs = ["--step", hkFormatStep ?? "", "--glob", posix.join(root, "**/*.go")];
-  const [format, checkFormat] =
-    hkFormatStep === undefined
-      ? [
-          ["golangci-lint", "fmt", "./..."],
-          ["golangci-lint", "fmt", "--diff", "./..."],
-        ]
-      : [
-          ["hk", "fix", ...hkArgs],
-          ["hk", "check", ...hkArgs],
-        ];
-  return {
-    fmt: { executor: runExecutor, cache: false, options: { cwd: root, command: format } },
-    lint: {
-      executor: runExecutor,
-      cache: true,
-      options: {
-        cwd: root,
-        commands: [
-          { command: checkFormat, forwardAllArgs: false },
-          { command: ["go", "vet", "./..."], forwardAllArgs: false },
-          { command: ["golangci-lint", "run", "./..."], forwardAllArgs: true },
-        ],
-      },
-      inputs: [...goInputs(workspaceRoot), ...lintInputs],
-      outputs: [],
-    },
-    test: testTarget(root, options, workspaceRoot),
+    fmt: { ...goTarget("fmt"), cache: false },
+    lint: { ...goTarget("vet"), ...cached },
+    // Nx has its own cache, so `-count=1` turns off the one of Go.
+    test: { ...goTarget("test", "-count=1"), ...cached },
   };
 }
 
@@ -199,14 +97,14 @@ const projectName = (modulePath: string) => posix.basename(modulePath.replace(/\
 export const createNodes: CreateNodes = [
   "**/go.mod",
   (files, pluginOptions, { workspaceRoot }) => {
-    const options = readOptions("go", optionsSchema, pluginOptions);
+    readOptions("go", optionsSchema, pluginOptions);
     return files.map((file) => {
       const root = posix.dirname(file);
       const [modulePath] = firstArguments(readDirectives(join(workspaceRoot, file)), "module");
       const name = modulePath === undefined ? undefined : projectName(modulePath);
       return [
         file,
-        { projects: { [root]: { name, targets: moduleTargets(root, options, workspaceRoot) } } },
+        { projects: { [root]: { name, targets: moduleTargets(root, workspaceRoot) } } },
       ];
     });
   },
