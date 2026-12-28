@@ -42,6 +42,7 @@ has a wrong type.
 
 If the root of the workspace has a configuration file of
 [mise](https://mise.jdx.dev), each target runs its commands through `mise exec`.
+A `.tool-versions` file does not count.
 If not, the tools must be on `PATH`. To make the graph, `rust` and `cargo-fuzz`
 run the Cargo that is on `PATH`.
 
@@ -61,10 +62,8 @@ stays:
     "test": [
       {
         "filter": { "projects": ["tag:rust"] },
-        "cache": true,
-        "inputs": ["default", "^default"],
         "options": {
-          "command": ["cargo", "nextest", "run", "-p", "{projectName}"]
+          "command": ["cargo", "nextest", "run", "-p", "{projectName}", "--no-tests=pass"]
         }
       }
     ]
@@ -73,7 +72,9 @@ stays:
 ```
 
 Nx uses only the first key that matches a project, and an exact name comes before
-a pattern. So put all the defaults of the target in the same entry.
+a pattern. So put all the defaults of the target in the same entry. A crate that
+`project.json` renames needs a command of its own. The targets of `buf` and
+`cargo-fuzz` have `commands`, so set `commands` to replace those.
 
 **A target of another plugin.** Name it in `dependsOn` of the project. This crate
 compiles code that [`buf`](#buf) generates:
@@ -95,7 +96,7 @@ behind the first one too: `{ "target": "generate-proto", "projects":
 **Another input.** A cached target runs again only when one of its inputs
 changes. Add what else your tools read, such as a version in `mise.toml`:
 `"inputs": ["...", "{workspaceRoot}/mise.toml"]`. The `...` keeps the inputs of
-the plugin.
+the plugin. [`rust`](#rust) sets none, so give its targets a full list.
 
 ## rust
 
@@ -111,7 +112,9 @@ workspace, with the name of the package and the tag `rust`.
 | `test-docs` | `cargo test --doc -p <package>`, if the package can have doc tests |
 
 Each target has no cache until `targetDefaults` or a `project.json` sets one,
-because the inputs of a Rust build depend on the repository.
+because the inputs of a Rust build depend on the repository. List all of them:
+`default` and `^default`, the root `Cargo.toml`, `Cargo.lock` and
+`rust-toolchain.toml`, and what a build script or a test reads.
 
 | Option | Meaning |
 | --- | --- |
@@ -234,7 +237,7 @@ one that fails.
 | --- | --- |
 | `cwd` | The folder of the commands, from the root of the workspace. The default is the root |
 | `command` | One command, as a list of words |
-| `commands` | The commands, in order. A command can also have `pipe`, which is the command that reads its output, and `stdout`, which is a file or `false` |
+| `commands` | The commands, in order, in place of `command`. A command can also have `pipe`, which is the command that reads its output, and `stdout`, which is a file or `false` |
 | `env` | The variables of each command |
 | `cleanEnv` | Whether the commands get only `PATH`, a temporary `HOME` and `TMPDIR`, and `env` |
 | `tempDir` | A temporary folder for `{tempDir}`: `true`, or the path of its parent |

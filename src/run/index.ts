@@ -211,10 +211,8 @@ export default async function run(
   if (task === undefined || context.target === undefined) {
     throw new Error(`Missing configuration for ${id}`);
   }
-  const options: Options = {
-    ...context.target.options,
-    ...context.target.configurations?.[configurationName ?? ""],
-  };
+  const configuration = context.target.configurations?.[configurationName ?? ""];
+  const options: Options = { ...context.target.options, ...configuration };
 
   // run-commands treats flags such as --env and --cwd as executor options, even after --.
   const argvKey = "__overrides_unparsed__";
@@ -224,7 +222,11 @@ export default async function run(
   }
   const cwd = resolve(root, options.cwd ?? ".");
   const steps: readonly Step[] | undefined =
-    options.commands ?? (options.command && [{ command: options.command }]);
+    // The `command` of a configuration also replaces the `commands` of the target.
+    configuration?.commands ??
+    (configuration?.command && [{ command: configuration.command }]) ??
+    options.commands ??
+    (options.command && [{ command: options.command }]);
   if (steps === undefined || steps.length === 0) {
     throw new Error(`Missing command for ${id}`);
   }

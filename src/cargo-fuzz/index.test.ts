@@ -48,10 +48,20 @@ test("a fuzz crate is a project, with its own workspace or as a member of the ro
   }
 });
 
+test("a fuzz crate whose toolchain is absent keeps its name and its targets", async () => {
+  const project = await inferProject({
+    "Cargo.toml": `[workspace]\n${crate("reader")}`,
+    "fuzz/Cargo.toml": `[workspace]\n${crate("reader-fuzz")}${bin}`,
+    "fuzz/rust-toolchain.toml": '[toolchain]\nchannel = "nightly-2020-01-01"\n',
+  });
+  assert.equal(project?.name, "reader-fuzz");
+  assert.ok(project.targets?.["fuzz-read"]);
+});
+
 test("a fuzz crate that Cargo cannot read has a target that gives the error", async () => {
   const project = await inferProject({ "Cargo.toml": "", "fuzz/Cargo.toml": "[package" });
   const { env } = z
     .object({ env: z.object({ FUZZ_ERROR: z.string() }) })
     .parse(project?.targets?.fuzz?.options);
-  assert.match(env.FUZZ_ERROR, /^Cargo cannot read fuzz\/Cargo\.toml/v);
+  assert.match(env.FUZZ_ERROR, /^Cannot run `cargo metadata [^]*: error: /v);
 });

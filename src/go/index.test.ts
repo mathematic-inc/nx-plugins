@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix } from "node:path";
-import { isDeepStrictEqual } from "node:util";
 
 import { DependencyType, type FileMap, type ProjectConfiguration } from "@nx/devkit";
 import { test } from "vitest";
+import { z } from "zod";
 
 import { createDependencies, createNodes } from "./index.ts";
 
@@ -100,18 +100,11 @@ replace (
   assert.deepEqual(dependencies, [edge("api", "used"), edge("api", "replaced")]);
 });
 
-async function inferProject(
-  options?: unknown,
-  modulePath = "example.test/api",
-  files: readonly string[] = [],
-) {
+async function inferProject(options?: unknown, modulePath = "example.test/api") {
   using directory = mkdtempDisposableSync(join(tmpdir(), "nx-go-"));
   const workspaceRoot = directory.path;
   mkdirSync(join(workspaceRoot, "services/api"), { recursive: true });
   writeFileSync(join(workspaceRoot, "services/api/go.mod"), `module ${modulePath}\n`);
-  for (const file of files) {
-    writeFileSync(join(workspaceRoot, file), "");
-  }
   const context = { workspaceRoot, nxJsonConfiguration: {} };
   const [node] = await createNodes[1](["services/api/go.mod"], options, context);
   return node?.[1].projects?.["services/api"];
@@ -122,10 +115,13 @@ test("the module path names the project, without a major version", async () => {
   assert.equal((await inferProject(undefined, "example.test/mail/v2"))?.name, "mail");
 });
 
-test("the version of this package is an input only if a lockfile gives it", async () => {
-  const input = { externalDependencies: ["@mathematic-inc/nx-plugins"] };
-  const inputs = async (files?: readonly string[]) =>
-    (await inferProject(undefined, undefined, files))?.targets?.test?.inputs ?? [];
-  assert.ok(!(await inputs()).some((value) => isDeepStrictEqual(value, input)));
-  assert.ok((await inputs(["yarn.lock"])).some((value) => isDeepStrictEqual(value, input)));
+test("the options of a target hold the version of this package", async () => {
+  const project = await inferProject();
+  const { version } = z
+    .object({ version: z.string() })
+    .parse(JSON.parse(readFileSync("package.json", "utf8")));
+  assert.equal(
+    z.object({ pluginVersion: z.string() }).parse(project?.targets?.test?.options).pluginVersion,
+    version,
+  );
 });

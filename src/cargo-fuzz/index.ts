@@ -89,22 +89,22 @@ export const createNodes: CreateNodes = [
     if (manifests.length === 0) {
       return [];
     }
-    const env = rustEnvironment(workspaceRoot);
     // The Linux `cargo-fuzz` binary targets `musl` by default. The sanitizer needs the host's dynamic `libc`.
-    const host = /^host: (\S+)/mv.exec(readOutput("rustc", ["-vV"], workspaceRoot, env))?.[1];
+    const host = /^host: (\S+)/mv.exec(
+      readOutput("rustc", ["-vV"], workspaceRoot, rustEnvironment(workspaceRoot)),
+    )?.[1];
     if (host === undefined) {
       throw new Error("rustc -vV reported no host triple. Check the active Rust toolchain.");
     }
 
     return manifests.map((manifest): CreateNodesResultArray[number] => {
       const root = posix.dirname(manifest);
+      const folder = join(workspaceRoot, root);
       let crate: CargoPackage | undefined;
-      let targets = invalidTargets(
-        `Cargo cannot read ${manifest}. Run \`cargo metadata --manifest-path ${manifest}\` to see the error.`,
-      );
+      let targets: Record<string, TargetConfiguration>;
       try {
         // A fuzz crate has its own Cargo workspace, or it is a member of another one.
-        crate = readCargoPackages(join(workspaceRoot, root), env).find(
+        crate = readCargoPackages(folder, rustEnvironment(folder)).find(
           ({ manifest_path: path }) => workspacePath(workspaceRoot, path) === manifest,
         );
         const bins = crate?.targets.filter(({ kind }) => kind.includes("bin")) ?? [];
@@ -116,8 +116,8 @@ export const createNodes: CreateNodes = [
                 bins.map(({ name }) => name),
                 host,
               );
-      } catch {
-        // The target `fuzz` gives the error.
+      } catch (error) {
+        targets = invalidTargets(error instanceof Error ? error.message : String(error));
       }
       const metadata = crate && { cargoDependencies: cargoDependencies(crate, workspaceRoot) };
       return [

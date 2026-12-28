@@ -8,7 +8,7 @@ import {
   type TargetConfiguration,
 } from "@nx/devkit";
 
-import { runExecutor } from "../options.ts";
+import { runExecutor, versionOption } from "../options.ts";
 
 export interface CargoPackage {
   readonly name: string;
@@ -71,7 +71,7 @@ export function readCargoPackages(cwd: string, env: Environment): readonly Cargo
 export function cargoTarget(cwd: string, ...args: readonly string[]): TargetConfiguration {
   return {
     executor: runExecutor,
-    options: { cwd, command: ["cargo", ...args] },
+    options: { ...versionOption, cwd, command: ["cargo", ...args] },
     cache: false,
   };
 }

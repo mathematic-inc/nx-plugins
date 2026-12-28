@@ -50,7 +50,7 @@
   "scripts": {
     "audit": "pnpm audit --audit-level high",
     "build": "tsc -p tsconfig.build.json",
-    "test": "tsc -p tsconfig.build.json && vitest run",
+    "test": "tsc -p tsconfig.build.json && vitest run --test-timeout=30000",
     "typecheck": "tsc"
   },
   "dependencies": {

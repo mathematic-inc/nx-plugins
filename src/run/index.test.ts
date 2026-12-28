@@ -196,6 +196,27 @@ test("a configuration replaces the options that it names", async () => {
   expect(readFileSync(join(directory.path, "mode"), "utf8")).toBe("production");
 });
 
+test("the command of a configuration replaces the commands of the target", async () => {
+  using directory = mkdtempDisposableSync(join(tmpdir(), "nx-tasks-"));
+  const write = (text: string) => node(`require('fs').writeFileSync('result', '${text}')`);
+  const { success } = await run(
+    {},
+    {
+      root: directory.path,
+      projectName: "fixture",
+      targetName: "test",
+      configurationName: "production",
+      target: {
+        options: { commands: [{ command: write("target") }] },
+        configurations: { production: { command: write("configuration") } },
+      },
+      taskGraph: { tasks: { "fixture:test:production": { overrides: {} } } },
+    },
+  );
+  expect(success).toBe(true);
+  expect(readFileSync(join(directory.path, "result"), "utf8")).toBe("configuration");
+});
+
 test("a failed step stops the task without continueOnError", async () => {
   const task = await execute({
     commands: [{ command: node("process.exitCode = 1") }, { command: node(""), stdout: "result" }],

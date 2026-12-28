@@ -10,7 +10,7 @@ import {
 import { z } from "zod";
 
 import { toolPrefix } from "../mise.ts";
-import { packageInputs, readOptions, runExecutor, type Inputs } from "../options.ts";
+import { noPackages, readOptions, runExecutor, versionOption, type Inputs } from "../options.ts";
 
 const optionsSchema = z.strictObject({});
 
@@ -21,7 +21,7 @@ function goInputs(workspaceRoot: string): Inputs {
   return [
     "default",
     "^default",
-    ...packageInputs(workspaceRoot),
+    ...noPackages,
     "{workspaceRoot}/go.work",
     "{workspaceRoot}/go.work.sum",
     "{workspaceRoot}/**/go.{mod,sum}",
@@ -35,7 +35,7 @@ function goInputs(workspaceRoot: string): Inputs {
 function moduleTargets(root: string, workspaceRoot: string): Record<string, TargetConfiguration> {
   const goTarget = (...args: readonly string[]) => ({
     executor: runExecutor,
-    options: { cwd: root, command: ["go", ...args, "./..."] },
+    options: { ...versionOption, cwd: root, command: ["go", ...args, "./..."] },
   });
   const cached = { cache: true, inputs: goInputs(workspaceRoot), outputs: [] };
   return {

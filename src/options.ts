@@ -1,20 +1,20 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 import type { TargetConfiguration } from "@nx/devkit";
 import { z } from "zod";
 
 const packageName = "@mathematic-inc/nx-plugins";
-const lockfiles = ["bun.lock", "bun.lockb", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
+const { version } = z
+  .object({ version: z.string() })
+  .parse(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")));
 
 export type Inputs = NonNullable<TargetConfiguration["inputs"]>;
 
-/** A new version of this package can change what a target runs. Nx finds the version only in a lockfile. */
-export function packageInputs(workspaceRoot: string): Inputs {
-  return lockfiles.some((file) => existsSync(join(workspaceRoot, file)))
-    ? [{ externalDependencies: [packageName] }]
-    : [];
-}
+/** Options are part of the cache key, so a new version of this package runs each target again. */
+export const versionOption = { pluginVersion: version };
+
+/** Without it, Nx puts each package of the lockfile in the cache key. */
+export const noPackages: Inputs = [{ externalDependencies: [] }];
 
 export const runExecutor = `${packageName}:run`;
 export const fuzzExecutor = `${packageName}:fuzz`;
