@@ -1,0 +1,8 @@
+version = 1
+
+[changelog]
+release_date_timezone = "UTC"
+show_acknowledgments = false
+
+[packages]
+versioning = "calver"

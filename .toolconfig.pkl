@@ -14,6 +14,13 @@ toolconfig {
 
 sections {
   ["*"] {
+    rumdl {
+      ["per-file-ignores"] {
+        // A change file of Sampo has no title.
+        [".sampo/changesets/*.md"] = List("MD041")
+      }
+    }
+
     oxlint {
       rules {
         ["typescript/prefer-readonly-parameter-types"] {
