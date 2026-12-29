@@ -64,7 +64,7 @@ jobs:
           esac
       - name: Install Node.js, pnpm and mise
         if: steps.version.outputs.version != ''
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           cache: false
           install_args: node pnpm
@@ -100,7 +100,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Install Node.js, pnpm and mise
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           cache: false
           install_args: node pnpm
