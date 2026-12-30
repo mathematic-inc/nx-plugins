@@ -1,6 +1,6 @@
 {
   "name": "@mathematic-inc/nx-plugins",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "description": "Generic Nx plugins that infer projects and tasks from the files that your tools already read",
   "keywords": [
     "nx",
