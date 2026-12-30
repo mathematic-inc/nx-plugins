@@ -29,6 +29,11 @@ one that fails.
 | `continueOnError` | Whether the next command runs after one fails |
 | `forwardAllArgs` | Whether the arguments of the caller go to the command. The default is `true` |
 
+A command can be a program of an npm package. `run` looks in the
+`node_modules/.bin` folder of `cwd` and of each folder above it, up to the root,
+and then in `PATH`. Do not install the same tool with npm and mise: the shell
+that starts Nx decides which of the two runs.
+
 A word can hold `{env.NAME}`, `{env.NAME:-default}`, `{tempDir}` and
 `{args.NAME}`, which is another option of the target.
 
