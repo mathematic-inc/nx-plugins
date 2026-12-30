@@ -20,7 +20,7 @@ A command runs in the folder of the configuration file. If only a folder below i
 installs `@tauri-apps/cli`, set the path of the program, such as
 `["frontend/node_modules/.bin/tauri"]`.
 
-Tauri looks for the `package.json` of the window in that folder and at most three
+Tauri looks for the `package.json` of the window in that folder and at most two
 levels below it. If there is none, Tauri takes the folder above. It does not look
 in a folder that `.gitignore` or `.taurignore` lists. For such a window, name its
 folder in `project.json`:

@@ -26,7 +26,8 @@ files the emitters write. If a target of another project reads those files, set
 }
 ```
 
-To cache the target, also set `cache` and `inputs`. On a cache hit, Nx replaces
-each folder in `outputs`, so no other project can write there.
+To cache the target, also set `cache` and `inputs`, and leave the output out of
+`inputs`. On a cache hit, Nx replaces each folder in `outputs`. So keep no file
+there that this target does not write.
 
 The plugin has no options.
