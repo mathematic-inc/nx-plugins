@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import type { CreateNodes } from "@nx/devkit";
 import { z } from "zod";
 
-import { readOptions, runExecutor } from "../options.ts";
+import { readOptions, runExecutor, versionOption } from "../options.ts";
 
 const optionsSchema = z.strictObject({
   /** The command that starts the CLI of Tauri. */
@@ -18,7 +18,7 @@ export const createNodes: CreateNodes = [
       const root = posix.dirname(file);
       const target = (command: string) => ({
         executor: runExecutor,
-        options: { cwd: root, command: [...cli, command] },
+        options: { ...versionOption, cwd: root, command: [...cli, command] },
         cache: false,
       });
       const targets = { dev: { ...target("dev"), continuous: true }, bundle: target("build") };

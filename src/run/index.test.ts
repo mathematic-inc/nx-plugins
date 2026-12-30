@@ -311,21 +311,32 @@ test("{env.NAME:-default} expands {env.NX_WORKSPACE_ROOT} in the default", async
   expect(task.read("home")).toBe(`${task.root}/target/tmp`);
 });
 
-test.each([false, true])(
-  "a command can be a program of a package that cwd or a folder above it installs (cleanEnv: %s)",
-  async (cleanEnv) => {
+test.each([
+  { cleanEnv: false, mise: false },
+  { cleanEnv: true, mise: false },
+  { cleanEnv: false, mise: true },
+  { cleanEnv: true, mise: true },
+])(
+  "the packages of cwd come before those of the root and before PATH (cleanEnv: $cleanEnv, mise: $mise)",
+  async ({ cleanEnv, mise }) => {
+    vi.stubEnv("MISE_TRUSTED_CONFIG_PATHS", realpathSync(tmpdir()));
+    // Each system has a program `false`.
     const files = {
       "node_modules/.bin/nx-task-root": "#!/bin/sh\nprintf root\n",
-      "node_modules/.bin/nx-task-both": "#!/bin/sh\nprintf root\n",
-      "app/web/node_modules/.bin/nx-task-both": "#!/bin/sh\nprintf web\n",
+      "node_modules/.bin/false": "#!/bin/sh\nprintf root\n",
+      "app/web/node_modules/.bin/false": "#!/bin/sh\nprintf web\n",
+      ...(mise && { "mise.toml": "" }),
     };
     const task = await executeIn(files, {
       cwd: "app/web",
       cleanEnv,
-      commands: ["root", "both"].map((name) => ({ command: [`nx-task-${name}`], stdout: name })),
+      commands: ["nx-task-root", "false"].map((name) => ({ command: [name], stdout: name })),
     });
     expect(task.stderr).toBe("");
-    expect([task.read("app/web/root"), task.read("app/web/both")]).toEqual(["root", "web"]);
+    expect([task.read("app/web/nx-task-root"), task.read("app/web/false")]).toEqual([
+      "root",
+      "web",
+    ]);
   },
 );
 

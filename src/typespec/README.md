@@ -11,19 +11,22 @@ kind: project
 entrypoint: api/main.tsp
 ```
 
-The plugin reads the output folder of each emitter from `tspconfig.yaml`. Nx
-caches the target only if:
+A `tspconfig.yaml` that other folders share can have no entry file. List it in
+`exclude` of the plugin in `nx.json`.
 
-- the file has no `extends`,
-- the path of each output folder has no variables but `{project-root}`, `{cwd}`,
-  `{output-dir}` and `{emitter-name}`,
-- each output folder is in the workspace, and holds no `.tsp` file and no
-  `tspconfig.yaml` that Git tracks.
+The target has no cache and no outputs, because only the compiler can tell which
+files the emitters write. If a target of another project reads those files, set
+`outputs` in `project.json`:
 
-On a cache hit, Nx replaces the whole output folder. So keep no file there that
-an emitter does not write.
+```json
+{
+  "targets": {
+    "compile": { "outputs": ["{projectRoot}/openapi"] }
+  }
+}
+```
 
-A file outside the project that a `.tsp` file imports by its path is not an
-input. Add it to `inputs` of the target.
+To cache the target, also set `cache` and `inputs`. On a cache hit, Nx replaces
+each folder in `outputs`, so no other project can write there.
 
 The plugin has no options.
