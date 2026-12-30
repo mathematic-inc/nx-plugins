@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess, type SpawnOptions } from "node:
 import { mkdtempDisposableSync } from "node:fs";
 import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 import type { ExecutorContext } from "@nx/devkit";
@@ -66,6 +66,20 @@ function failure(child: ChildProcess): Promise<Failure> {
   });
 }
 
+/** `PATH` with the programs of the npm packages that `cwd` and its parents install, as in `nx:run-commands`. */
+function pathWithPackages(cwd: string, root: string): string {
+  const folders = [];
+  let folder = cwd;
+  for (;;) {
+    folders.push(join(folder, "node_modules", ".bin"));
+    const parent = dirname(folder);
+    if (folder === root || folder === parent) {
+      return [...folders, process.env.PATH].join(delimiter);
+    }
+    folder = parent;
+  }
+}
+
 type ResolvedOptions = Readonly<Record<string, unknown>>;
 
 function optionValue(resolvedOptions: ResolvedOptions, key: string, option: string): string {
@@ -84,7 +98,11 @@ function prepareStepContext(
   temp?: string,
   home?: string,
 ) {
-  const env: NodeJS.ProcessEnv = { ...process.env, NX_WORKSPACE_ROOT: root };
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: pathWithPackages(cwd, root),
+    NX_WORKSPACE_ROOT: root,
+  };
   const prefix = [...toolPrefix(root)];
   const usesMise = prefix.length > 0;
   let miseVariables: Readonly<Record<string, string>> | undefined;
@@ -94,7 +112,7 @@ function prepareStepContext(
       return env;
     }
     if (miseVariables === undefined) {
-      const miseEnvJson = execFileSync("mise", ["env", "--json"], { cwd, encoding: "utf8" });
+      const miseEnvJson = execFileSync("mise", ["env", "--json"], { cwd, env, encoding: "utf8" });
       miseVariables = z.record(z.string(), z.string()).parse(JSON.parse(miseEnvJson));
     }
     return { ...env, ...miseVariables, NX_WORKSPACE_ROOT: root };

@@ -36,7 +36,8 @@ has a wrong type.
 If the root of the workspace has a configuration file of
 [mise](https://mise.jdx.dev), each target runs its commands through `mise exec`.
 A `.tool-versions` file does not count.
-If not, the tools must be on `PATH`.
+If not, the tools must be on `PATH`. A tool can also come from an npm package that
+the project, or a folder above it, installs.
 
 ## Join tools
 

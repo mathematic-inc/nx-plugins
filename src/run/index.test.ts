@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempDisposableSync,
   readFileSync,
   realpathSync,
@@ -14,7 +15,7 @@ import { z } from "zod";
 import run from "./index.ts";
 
 type Target = NonNullable<Parameters<typeof run>[1]["target"]>;
-type Options = Omit<NonNullable<Target["options"]>, "cwd">;
+type Options = NonNullable<Target["options"]>;
 
 async function execute(options: Options, ...args: readonly string[]) {
   const task = await executeIn({}, options, ...args);
@@ -32,7 +33,8 @@ async function executeIn(
   });
   const root = directory.path;
   for (const [file, text] of Object.entries(files)) {
-    writeFileSync(join(root, file), text);
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text, { mode: 0o755 });
   }
   using stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
   const { success } = await run(
@@ -308,6 +310,24 @@ test("{env.NAME:-default} expands {env.NX_WORKSPACE_ROOT} in the default", async
   });
   expect(task.read("home")).toBe(`${task.root}/target/tmp`);
 });
+
+test.each([false, true])(
+  "a command can be a program of a package that cwd or a folder above it installs (cleanEnv: %s)",
+  async (cleanEnv) => {
+    const files = {
+      "node_modules/.bin/nx-task-root": "#!/bin/sh\nprintf root\n",
+      "node_modules/.bin/nx-task-both": "#!/bin/sh\nprintf root\n",
+      "app/web/node_modules/.bin/nx-task-both": "#!/bin/sh\nprintf web\n",
+    };
+    const task = await executeIn(files, {
+      cwd: "app/web",
+      cleanEnv,
+      commands: ["root", "both"].map((name) => ({ command: [`nx-task-${name}`], stdout: name })),
+    });
+    expect(task.stderr).toBe("");
+    expect([task.read("app/web/root"), task.read("app/web/both")]).toEqual(["root", "web"]);
+  },
+);
 
 test("a workspace with a configuration of mise gets its tools and variables from mise", async () => {
   vi.stubEnv("MISE_TRUSTED_CONFIG_PATHS", realpathSync(tmpdir()));
