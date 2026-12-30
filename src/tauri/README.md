@@ -19,3 +19,16 @@ cache, because the inputs of a Rust build depend on the repository.
 A command runs in the folder of the configuration file. If only a folder below it
 installs `@tauri-apps/cli`, set the path of the program, such as
 `["frontend/node_modules/.bin/tauri"]`.
+
+Tauri looks for the `package.json` of the window in and below that folder, and
+then takes the folder above it. It does not look in a folder that `.taurignore`
+lists. For such a window, name its folder in `project.json`:
+
+```json
+{
+  "targets": {
+    "dev": { "options": { "env": { "TAURI_FRONTEND_PATH": "frontend" } } },
+    "bundle": { "options": { "env": { "TAURI_FRONTEND_PATH": "frontend" } } }
+  }
+}
+```
